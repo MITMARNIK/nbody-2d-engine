@@ -1,0 +1,237 @@
+// app/nbody_main.cpp
+#include <iostream>
+#include <fstream>
+#include <chrono>
+#include <string>
+#include <vector>
+#include <cmath>
+#include <filesystem>
+#include <iomanip>
+
+#include "cxxopts.hpp"
+#include "data/particle_system.hpp"
+#include "utils/rng.hpp"
+#include "utils/fnv_hash.hpp"
+#include "ic/uniform.hpp"
+#include "ic/plummer.hpp"
+#include "ic/two_clusters.hpp"
+#include "ic/csv_loader.hpp"
+#include "physics/brute_force.hpp"
+#include "physics/integrator.hpp"
+
+int main(int argc, char *argv[]) {
+    cxxopts::Options options("nbody", "2D N-body Simulation Engine - Sequential Baseline");
+    options.add_options()
+        ("n,num", "Number of particles", cxxopts::value<std::size_t>()->default_value("1000"))
+        ("steps", "Number of time steps", cxxopts::value<std::size_t>()->default_value("1000"))
+        ("dt", "Time step dt", cxxopts::value<double>()->default_value("0.001"))
+        ("eps", "Softening length eps", cxxopts::value<double>()->default_value("0.025"))
+        ("seed", "Random seed", cxxopts::value<uint64_t>()->default_value("42"))
+        ("ic", "Initial condition {uniform, plummer, two_clusters, file}", cxxopts::value<std::string>()->default_value("plummer"))
+        ("file", "Input CSV file path (for ic=file)", cxxopts::value<std::string>()->default_value(""))
+        ("ic-file", "Alias for --file", cxxopts::value<std::string>()->default_value(""))
+        ("out", "Output CSV file path for summary metrics", cxxopts::value<std::string>()->default_value("results/run.csv"))
+        ("log-every", "Log state every K steps (0 = disabled)", cxxopts::value<std::size_t>()->default_value("0"))
+        ("traj-out", "Output file for trajectory log", cxxopts::value<std::string>()->default_value(""))
+        ("G,grav", "Gravitational constant G", cxxopts::value<double>()->default_value("1.0"))
+        ("h,help", "Print usage help");
+
+    // Normalize single-character long flags (e.g. "--n" -> "-n", "--G" -> "-G")
+    // because cxxopts treats 1-char names strictly as short options.
+    std::vector<std::string> norm_args(argc);
+    std::vector<char *> norm_argv(argc);
+    for (int i = 0; i < argc; ++i) {
+        norm_args[i] = argv[i];
+        if (norm_args[i] == "--n") norm_args[i] = "-n";
+        else if (norm_args[i].rfind("--n=", 0) == 0) norm_args[i].erase(0, 1);
+        else if (norm_args[i] == "--G") norm_args[i] = "-G";
+        else if (norm_args[i].rfind("--G=", 0) == 0) norm_args[i].erase(0, 1);
+        norm_argv[i] = norm_args[i].data();
+    }
+
+    cxxopts::ParseResult result;
+    try {
+        int norm_argc = argc;
+        char **norm_argv_ptr = norm_argv.data();
+        result = options.parse(norm_argc, norm_argv_ptr);
+    } catch (const cxxopts::exceptions::exception &e) {
+        std::cerr << "Command line error: " << e.what() << "\n";
+        return 1;
+    }
+
+    if (result.count("help")) {
+        std::cout << options.help() << "\n";
+        return 0;
+    }
+
+    std::size_t n = result["n"].as<std::size_t>();
+    const std::size_t steps = result["steps"].as<std::size_t>();
+    const double dt = result["dt"].as<double>();
+    const double eps = result["eps"].as<double>();
+    const uint64_t seed = result["seed"].as<uint64_t>();
+    const std::string ic_type = result["ic"].as<std::string>();
+    std::string ic_file = result["file"].as<std::string>();
+    if (ic_file.empty()) {
+        ic_file = result["ic-file"].as<std::string>();
+    }
+    const std::string out_path = result["out"].as<std::string>();
+    const std::size_t log_every = result["log-every"].as<std::size_t>();
+    std::string traj_path = result["traj-out"].as<std::string>();
+    const double G = result["G"].as<double>();
+
+    // Setup initial conditions
+    nbody::RNG rng(seed);
+    nbody::ParticleSystem ps;
+
+    if (ic_type == "uniform") {
+        ps = nbody::generate_uniform(rng, n, nbody::UniformShape::Disk, 1.0, eps, G);
+    } else if (ic_type == "plummer") {
+        ps = nbody::generate_plummer(rng, n, 1.0, eps, G);
+    } else if (ic_type == "two_clusters") {
+        ps = nbody::generate_two_clusters(rng, n, 4.0, 0.4, eps, G);
+    } else if (ic_type == "file") {
+        if (ic_file.empty()) {
+            std::cerr << "Error: --file must be specified when --ic file is chosen.\n";
+            return 1;
+        }
+        try {
+            ps = nbody::load_from_csv(ic_file, false);
+            n = ps.size();
+        } catch (const std::exception &e) {
+            std::cerr << "Error loading CSV: " << e.what() << "\n";
+            return 1;
+        }
+    } else {
+        std::cerr << "Error: Unknown initial condition '" << ic_type << "'.\n";
+        return 1;
+    }
+
+    // Force computation and integrator setup
+    nbody::BruteForceForce force_calc;
+    nbody::VelocityVerlet integrator(force_calc, eps, G);
+
+    // Initial acceleration calculation (t=0)
+    integrator.initialize(ps);
+
+    // Initial diagnostics
+    const double e0 = nbody::VelocityVerlet::total_energy(ps, eps, G);
+    const auto [px0, py0] = nbody::VelocityVerlet::total_momentum(ps);
+
+    // Compute characteristic momentum for relative momentum drift calculation
+    double total_abs_momentum = 0.0;
+    for (std::size_t i = 0; i < ps.size(); ++i) {
+        total_abs_momentum += ps.mass[i] * std::sqrt(ps.vx[i] * ps.vx[i] + ps.vy[i] * ps.vy[i]);
+    }
+    if (total_abs_momentum == 0.0) {
+        total_abs_momentum = 1.0;
+    }
+
+    // Prepare trajectory logging if requested
+    std::ofstream traj_file;
+    if (log_every > 0) {
+        if (traj_path.empty()) {
+            std::filesystem::path p(out_path);
+            traj_path = (p.parent_path() / (p.stem().string() + "_trajectory.csv")).string();
+        }
+        std::filesystem::create_directories(std::filesystem::path(traj_path).parent_path());
+        traj_file.open(traj_path);
+        if (traj_file.is_open()) {
+            traj_file << "step,ke,pe,total_energy,px,py,hash\n";
+        }
+    }
+
+    // Simulation loop timing (excluding setup and file I/O)
+    std::chrono::duration<double> sim_wall_time(0.0);
+
+    for (std::size_t step = 0; step < steps; ++step) {
+        if (log_every > 0 && (step % log_every == 0)) {
+            const double ke = nbody::VelocityVerlet::kinetic_energy(ps);
+            const double pe = nbody::VelocityVerlet::potential_energy(ps, eps, G);
+            const auto [px, py] = nbody::VelocityVerlet::total_momentum(ps);
+            const uint64_t h = nbody::fnv1a_hash(ps);
+            if (traj_file.is_open()) {
+                traj_file << step << ',' << ke << ',' << pe << ',' << (ke + pe) << ','
+                          << px << ',' << py << ',' << h << '\n';
+            }
+        }
+
+        // Measure simulation step time strictly
+        const auto t_start = std::chrono::steady_clock::now();
+        integrator.step(ps, dt);
+        const auto t_end = std::chrono::steady_clock::now();
+        sim_wall_time += (t_end - t_start);
+    }
+
+    if (log_every > 0 && traj_file.is_open()) {
+        const double ke = nbody::VelocityVerlet::kinetic_energy(ps);
+        const double pe = nbody::VelocityVerlet::potential_energy(ps, eps, G);
+        const auto [px, py] = nbody::VelocityVerlet::total_momentum(ps);
+        const uint64_t h = nbody::fnv1a_hash(ps);
+        traj_file << steps << ',' << ke << ',' << pe << ',' << (ke + pe) << ','
+                  << px << ',' << py << ',' << h << '\n';
+        traj_file.close();
+    }
+
+    // Final diagnostics
+    const double e_final = nbody::VelocityVerlet::total_energy(ps, eps, G);
+    const auto [px_f, py_f] = nbody::VelocityVerlet::total_momentum(ps);
+    const uint64_t final_hash = nbody::fnv1a_hash(ps);
+
+    const double rel_energy_drift = (std::abs(e0) > 0.0)
+        ? std::abs(e_final - e0) / std::abs(e0)
+        : std::abs(e_final - e0);
+
+    const double dpx = px_f - px0;
+    const double dpy = py_f - py0;
+    const double momentum_drift = std::sqrt(dpx * dpx + dpy * dpy) / total_abs_momentum;
+
+    const double wall_sec = sim_wall_time.count();
+    const double steps_per_sec = (wall_sec > 0.0) ? static_cast<double>(steps) / wall_sec : 0.0;
+    const double pair_interactions = static_cast<double>(n) * static_cast<double>(n - 1);
+    const double interactions_per_sec = pair_interactions * steps_per_sec;
+
+    // Print summary to stdout
+    std::cout << "\n=== N-Body Simulation Summary ===\n";
+    std::cout << "Particles (N):          " << n << "\n";
+    std::cout << "Steps:                  " << steps << "\n";
+    std::cout << "Time step (dt):         " << dt << "\n";
+    std::cout << "Softening (eps):        " << eps << "\n";
+    std::cout << "Wall time:              " << std::fixed << std::setprecision(6) << wall_sec << " s\n";
+    std::cout << "Steps/s:                " << std::scientific << std::setprecision(4) << steps_per_sec << "\n";
+    std::cout << "Pair-interactions/s:    " << interactions_per_sec << "\n";
+    std::cout << "Relative energy drift:  " << rel_energy_drift << "\n";
+    std::cout << "Relative momentum drift:" << momentum_drift << "\n";
+    std::cout << "Final state hash:       0x" << std::hex << std::setw(16) << std::setfill('0')
+              << final_hash << std::dec << "\n";
+
+    // Write summary line to CSV file
+    try {
+        std::filesystem::path out_file_path(out_path);
+        if (out_file_path.has_parent_path()) {
+            std::filesystem::create_directories(out_file_path.parent_path());
+        }
+        const bool file_exists = std::filesystem::exists(out_file_path);
+        std::ofstream csv_out(out_path, std::ios::app);
+        if (csv_out.is_open()) {
+            if (!file_exists) {
+                csv_out << "n,steps,dt,eps,seed,ic,wall_time_s,steps_per_s,interactions_per_s,rel_energy_drift,momentum_drift,final_hash\n";
+            }
+            csv_out << n << ','
+                    << steps << ','
+                    << dt << ','
+                    << eps << ','
+                    << seed << ','
+                    << ic_type << ','
+                    << std::fixed << std::setprecision(6) << wall_sec << ','
+                    << std::scientific << std::setprecision(6) << steps_per_sec << ','
+                    << interactions_per_sec << ','
+                    << rel_energy_drift << ','
+                    << momentum_drift << ','
+                    << "0x" << std::hex << final_hash << std::dec << '\n';
+        }
+    } catch (const std::exception &e) {
+        std::cerr << "Warning: Could not write output CSV: " << e.what() << "\n";
+    }
+
+    return 0;
+}

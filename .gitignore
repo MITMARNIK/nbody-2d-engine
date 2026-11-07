@@ -1,0 +1,40 @@
+# Build directories and CMake artifacts
+/build/
+/out/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+CTestTestfile.cmake
+Makefile
+*.cmake
+!CMakeLists.txt
+
+# IDE and editor directories
+/.vs/
+/.vscode/
+/.idea/
+CMakeSettings.json
+*.sln
+*.slnx
+*.vcxproj*
+*.user
+*.suo
+*.ipch
+*.db
+
+# Compiled binaries and object files
+*.exe
+*.obj
+*.o
+*.lib
+*.a
+*.pdb
+*.ilk
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Simulation results (keep directory via .gitkeep)
+/results/*
+!/results/.gitkeep

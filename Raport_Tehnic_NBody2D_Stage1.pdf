@@ -1,0 +1,199 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R /F2 6 0 R /F3 7 0 R >> >> /Contents 8 0 R >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R /F2 6 0 R /F3 7 0 R >> >> /Contents 9 0 R >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+7 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+8 0 obj
+<< /Length 5899 >>
+stream
+q
+0.145 0.388 0.922 rg
+45 775 505 32 re f
+1 1 1 rg
+BT /F2 15 Tf 55 786 Td (RAPORT TEHNIC: MOTOR DE SIMULARE N-BODY 2D \(STAGE 1\)) Tj ET
+Q
+
+q
+0.95 0.97 1.0 rg
+45 715 505 50 re f
+0.145 0.388 0.922 RG 1.5 w
+45 715 505 50 re S
+0.1 0.15 0.25 rg
+BT /F2 9.5 Tf 55 750 Td (Proiect:) Tj /F1 9.5 Tf 55 0 Td (High-Performance 2D N-Body Simulation Engine - Stage 1 \(Sequential Baseline & Validation\)) Tj ET
+BT /F2 9.5 Tf 55 736 Td (Tehnologii:) Tj /F1 9.5 Tf 55 0 Td (C++20, CMake >= 3.20, GoogleTest v1.15.2, cxxopts v3.2.0, Python 3 \(pandas + matplotlib\)) Tj ET
+BT /F2 9.5 Tf 55 722 Td (Locatie & Status:) Tj /F1 9.5 Tf 85 0 Td (C:\\Users\\nicus\\Desktop\\Proiect Licenta   |   13/13 Teste Unitare PASS \(100%\)) Tj ET
+Q
+
+0.11 0.30 0.78 rg
+BT /F2 12 Tf 45 692 Td (1. CE ESTE IMPLEMENTAT \(DATE TEHNICE SI ARHITECTURA\)) Tj ET
+0.8 0.84 0.9 RG 1 w 45 688 m 550 688 l S
+
+0.12 0.16 0.23 rg
+BT /F2 10 Tf 45 672 Td (1.1. Arhitectura Memoriei: Structure of Arrays \(SoA\)) Tj ET
+BT /F1 9.5 Tf 45 658 Td (Clasa nbody::ParticleSystem \(src/data/particle_system.hpp\) stocheaza particulele in vectori contigui separati:) Tj ET
+BT /F3 8.6 Tf 52 644 Td (- std::vector<uint32_t> id     : ID unic si stabil pentru fiecare particula \(0 .. N-1\)) Tj ET
+BT /F3 8.6 Tf 52 631 Td (- std::vector<double>   mass   : Masa particulei \(normalizata m_i = 1.0 / N, masa totala M = 1.0\)) Tj ET
+BT /F3 8.6 Tf 52 618 Td (- std::vector<double>   x, y   : Pozitiile 2D contigue in memorie \(optimizare cache L1/L2 + SIMD\)) Tj ET
+BT /F3 8.6 Tf 52 605 Td (- std::vector<double>   vx, vy : Vitezele 2D contigue in memorie) Tj ET
+BT /F3 8.6 Tf 52 592 Td (- std::vector<double>   ax, ay : Acceleratiile 2D curente recalculate la fiecare pas) Tj ET
+BT /F1 9.5 Tf 45 577 Td (Avantaj SoA vs AoS: In bucla O\(N^2\), procesorul citeste secvential vectorii x, y, mass cu eficienta 100% a liniilor) Tj ET
+BT /F1 9.5 Tf 45 564 Td (de cache si permite adaugarea ulterioara a paralelismului OpenMP/TBB si Barnes-Hut fara rescrierea structurii.) Tj ET
+
+BT /F2 10 Tf 45 544 Td (1.2. Determinism la Nivel de Bit \(Bit-Level Reproducibility\)) Tj ET
+BT /F1 9.5 Tf 45 530 Td (- Flag-uri CMake stricte: Sunt interzise explicit -ffast-math, -funsafe-math-optimizations si /fp:fast deoarece) Tj ET
+BT /F1 9.5 Tf 55 517 Td (adunarea IEEE-754 nu este asociativa. Se impune /fp:precise \(MSVC\) si -fno-fast-math -O3 -march=native \(GCC/Clang\).) Tj ET
+BT /F1 9.5 Tf 45 503 Td (- Ordine de iterare canonic definita: Toate reducerile \(forte, energii, impuls, hash\) parcurg particulele in ordinea ID.) Tj ET
+BT /F1 9.5 Tf 45 489 Td (- PRNG Manual \(src/utils/rng.cpp\): Foloseste std::mt19937_64 doar pentru biti bruti pe 64 de biti. Nu se folosesc) Tj ET
+BT /F1 9.5 Tf 55 476 Td (std::uniform_real_distribution / std::normal_distribution \(care difera intre compilatoare\). Conversia uniforma in) Tj ET
+BT /F1 9.5 Tf 55 463 Td ([0, 1\) se face pe 53 biti: \(raw >> 11\) * \(1.0 / \(1ULL << 53\)\), iar distributia normala N\(0,1\) prin Box-Muller.) Tj ET
+BT /F1 9.5 Tf 45 449 Td (- Verificare Hash FNV-1a 64-bit \(src/utils/fnv_hash.cpp\): Hash calculat direct peste octetii IEEE-754 din x, y, vx, vy.) Tj ET
+
+0.11 0.30 0.78 rg
+BT /F2 12 Tf 45 424 Td (2. CUM FUNCTIONEAZA MOTORUL FIZIC SI INTEGRATORUL) Tj ET
+0.8 0.84 0.9 RG 1 w 45 420 m 550 420 l S
+
+0.12 0.16 0.23 rg
+BT /F2 10 Tf 45 404 Td (2.1. Gravitatia Atenuata \(Plummer Softening\) si Interfata ForceStrategy) Tj ET
+BT /F1 9.5 Tf 45 390 Td (Pentru a evita singularitatile cand r_ij -> 0, se foloseste lungimea de atenuare eps > 0 \(consistenta forta-potential\):) Tj ET
+
+q
+0.93 0.96 1.0 rg 45 352 505 30 re f
+0.75 0.85 0.98 RG 1 w 45 352 505 30 re S
+0.08 0.15 0.35 rg
+BT /F3 9 Tf 55 368 Td (a_i = G * sum_{j != i} m_j * \(r_j - r_i\) / \(|r_j - r_i|^2 + eps^2\)^\(3/2\)) Tj ET
+BT /F3 9 Tf 55 356 Td (U   = -G * sum_{i < j} \(m_i * m_j\) / sqrt\(|r_j - r_i|^2 + eps^2\)) Tj ET
+Q
+
+BT /F1 9.5 Tf 45 336 Td (Calculul fortei este decuplat prin interfata abstracta ForceStrategy \(src/physics/force_strategy.hpp\), implementata) Tj ET
+BT /F1 9.5 Tf 45 323 Td (in Stage 1 de BruteForceForce \(src/physics/brute_force.cpp\) cu complexitate O\(N^2\).) Tj ET
+
+BT /F2 10 Tf 45 303 Td (2.2. Integratorul Simplectic Velocity Verlet \(src/physics/integrator.cpp\)) Tj ET
+BT /F1 9.5 Tf 45 289 Td (Avanseaza sistemul cu pasul fix dt in 4 etape \(dupa initializarea a\(t=0\) prin integrator.initialize\(ps\)\):) Tj ET
+BT /F3 8.8 Tf 55 275 Td (1. Half-Kick 1 : v\(t + dt/2\) = v\(t\) + 0.5 * dt * a\(t\)) Tj ET
+BT /F3 8.8 Tf 55 262 Td (2. Drift       : r\(t + dt\)   = r\(t\) + dt * v\(t + dt/2\)) Tj ET
+BT /F3 8.8 Tf 55 249 Td (3. Force Update: a\(t + dt\)   = force.compute_forces\(ps, eps, G\)) Tj ET
+BT /F3 8.8 Tf 55 236 Td (4. Half-Kick 2 : v\(t + dt\)   = v\(t + dt/2\) + 0.5 * dt * a\(t + dt\)) Tj ET
+BT /F1 9.5 Tf 45 221 Td (Proprietate: Fiind simplectic de ordinul 2, conserva exact impulsul total si nu are drift secular de energie.) Tj ET
+
+BT /F2 10 Tf 45 201 Td (2.3. Generatoare de Conditii Initiale si Virializarea \(src/ic/\)) Tj ET
+BT /F1 9.5 Tf 45 187 Td (- uniform      : N particule distribuite uniform in disc \(r = R*sqrt\(u1\), theta = 2*pi*u2\) sau patrat [-R, R]^2.) Tj ET
+BT /F1 9.5 Tf 45 174 Td (- plummer      : Cluster astrofizic Plummer 2D cu raza cumulativa r = a * sqrt\(u / \(1 - u\)\).) Tj ET
+BT /F1 9.5 Tf 45 161 Td (- two_clusters : Doua roiuri Gaussiene plasate la \(-d/2, 0\) si \(+d/2, 0\) cu viteza orbitala mutuala.) Tj ET
+BT /F1 9.5 Tf 45 148 Td (- file \(CSV\)   : Incarca id,mass,x,y,vx,vy din fisier CSV si sorteaza automat dupa id.) Tj ET
+BT /F1 9.5 Tf 45 133 Td (Virializare: Se elimina viteza centrului de masa \(impuls total = 0\), apoi vitezele sunt scalate cu factorul) Tj ET
+BT /F1 9.5 Tf 45 120 Td (scale = sqrt\(0.5 * |U| / K\), satisfacand Teorema Virialului \(2K + U = 0 => 2K / |U| = 1.0\).) Tj ET
+
+0.5 0.5 0.5 rg
+BT /F1 8.5 Tf 260 30 Td (Pagina 1 din 2) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Length 5661 >>
+stream
+0.11 0.30 0.78 rg
+BT /F2 12 Tf 45 785 Td (3. CE GASESTI SI PE UNDE \(HARTA FISIERELOR DIN PROIECT\)) Tj ET
+0.8 0.84 0.9 RG 1 w 45 781 m 550 781 l S
+
+q
+0.96 0.97 0.99 rg 45 505 505 268 re f
+0.78 0.82 0.88 RG 1 w 45 505 505 268 re S
+0.1 0.14 0.2 rg
+BT /F3 7.8 Tf 52 760 Td (Proiect Licenta/) Tj ET
+BT /F3 7.8 Tf 52 748 Td (+-- CMakeLists.txt                  # Configuratie CMake radacina \(C++20, flag-uri IEEE-754, FetchContent\)) Tj ET
+BT /F3 7.8 Tf 52 736 Td (+-- SPEC.md / README.md             # Specificatia tehnica si ghidul complet de compilare si rulare) Tj ET
+BT /F3 7.8 Tf 52 724 Td (+-- app/) Tj ET
+BT /F3 7.8 Tf 52 712 Td (|   +-- CMakeLists.txt              # Defineste executabilul CLI "nbody") Tj ET
+BT /F3 7.8 Tf 52 700 Td (|   +-- nbody_main.cpp              # main\(\): parsare CLI, cronometrare bucla simulare, export CSV, hash) Tj ET
+BT /F3 7.8 Tf 52 688 Td (+-- src/) Tj ET
+BT /F3 7.8 Tf 52 676 Td (|   +-- data/particle_system.hpp    # Structura SoA \(id, mass, x, y, vx, vy, ax, ay\), sort_by_id, impuls) Tj ET
+BT /F3 7.8 Tf 52 664 Td (|   +-- physics/force_strategy.hpp  # Interfata abstracta ForceStrategy \(pentru BruteForce / Barnes-Hut\)) Tj ET
+BT /F3 7.8 Tf 52 652 Td (|   +-- physics/brute_force.cpp     # Calculul gravitational O\(N^2\) cu softening in ordine fixa de ID) Tj ET
+BT /F3 7.8 Tf 52 640 Td (|   +-- physics/integrator.cpp      # Integratorul Velocity Verlet + kinetic/potential/total_energy) Tj ET
+BT /F3 7.8 Tf 52 628 Td (|   +-- ic/uniform.cpp              # Generator distributie uniforma \(Disc si Patrat\) + virializare) Tj ET
+BT /F3 7.8 Tf 52 616 Td (|   +-- ic/plummer.cpp              # Generator cluster Plummer 2D + virializare) Tj ET
+BT /F3 7.8 Tf 52 604 Td (|   +-- ic/two_clusters.cpp         # Generator 2 clustere Gaussiene in interactiune + virializare) Tj ET
+BT /F3 7.8 Tf 52 592 Td (|   +-- ic/csv_loader.cpp           # Incarcare stare initiala din fisier CSV \(id,mass,x,y,vx,vy\)) Tj ET
+BT /F3 7.8 Tf 52 580 Td (|   +-- utils/rng.cpp               # PRNG determinist mt19937_64 + transformari 53-bit & Box-Muller) Tj ET
+BT /F3 7.8 Tf 52 568 Td (|   +-- utils/fnv_hash.cpp          # Hash 64-bit FNV-1a peste octetii pozitiilor si vitezelor) Tj ET
+BT /F3 7.8 Tf 52 556 Td (+-- tests/                          # Cele 5 fisiere GoogleTest \(13 teste unitare inregistrate in CTest\)) Tj ET
+BT /F3 7.8 Tf 52 544 Td (|   +-- test_two_body.cpp, test_momentum.cpp, test_determinism.cpp, test_ic_generators.cpp, test_energy_drift.cpp) Tj ET
+BT /F3 7.8 Tf 52 532 Td (+-- scripts/                        # Scripturi Python \(plot_energy.py, plot_positions.py\)) Tj ET
+BT /F3 7.8 Tf 52 520 Td (+-- results/run.csv                 # Fisier CSV generat automat cu metricile rularilor) Tj ET
+BT /F3 7.8 Tf 52 509 Td (+-- build/app/nbody.exe             # Executabilul compilat in modul Release) Tj ET
+Q
+
+0.11 0.30 0.78 rg
+BT /F2 12 Tf 45 483 Td (4. IN CE POTI VEDEA CODUL SI ORDINEA DE CITIRE) Tj ET
+0.8 0.84 0.9 RG 1 w 45 479 m 550 479 l S
+
+0.12 0.16 0.23 rg
+BT /F2 9.5 Tf 45 463 Td (1. Visual Studio 2022 / 2026 \(deja instalat pe PC\):) Tj ET
+BT /F1 9.5 Tf 55 450 Td (- Varianta A: File -> Open -> Folder... si selectezi C:\\Users\\nicus\\Desktop\\Proiect Licenta) Tj ET
+BT /F1 9.5 Tf 55 437 Td (- Varianta B: Dublu-click pe fisierul solutie C:\\Users\\nicus\\Desktop\\Proiect Licenta\\build\\NBody2D.slnx) Tj ET
+BT /F2 9.5 Tf 45 422 Td (2. VS Code / Antigravity:) Tj /F1 9.5 Tf 125 0 Td (File -> Open Folder pe Proiect Licenta \(cu extensiile C/C++ si CMake Tools\).) Tj ET
+BT /F2 9.5 Tf 45 407 Td (3. Ordinea recomandata de parcurgere a fisierelor sursa:) Tj ET
+BT /F1 9.5 Tf 55 394 Td (particle_system.hpp -> brute_force.cpp -> integrator.cpp -> plummer.cpp -> nbody_main.cpp -> test_two_body.cpp) Tj ET
+
+0.11 0.30 0.78 rg
+BT /F2 12 Tf 45 370 Td (5. CUM RULEZI PROIECTUL SI REZULTATELE VALIDARII) Tj ET
+0.8 0.84 0.9 RG 1 w 45 366 m 550 366 l S
+
+q
+0.96 0.97 0.99 rg 45 288 505 70 re f
+0.78 0.82 0.88 RG 1 w 45 288 505 70 re S
+0.1 0.14 0.2 rg
+BT /F2 9 Tf 52 345 Td (Comenzi rapide in PowerShell \(din folderul C:\\Users\\nicus\\Desktop\\Proiect Licenta\):) Tj ET
+BT /F3 8.2 Tf 52 331 Td (.\\build\\app\\nbody.exe --n 2000 --steps 1000 --dt 0.001 --seed 42 --ic plummer) Tj ET
+BT /F3 8.2 Tf 52 318 Td (.\\build\\app\\nbody.exe --n 500 --steps 500 --dt 0.001 --seed 42 --ic plummer --log-every 10) Tj ET
+BT /F3 8.2 Tf 52 305 Td (.\\build\\tests\\Release\\nbody_tests.exe) Tj ET
+BT /F3 8.2 Tf 52 292 Td (python .\\scripts\\plot_energy.py .\\results\\run_trajectory.csv) Tj ET
+Q
+
+0.12 0.16 0.23 rg
+BT /F2 10 Tf 45 268 Td (Rezultate Teste Unitare \(13/13 PASS\) si Benchmark Referinta \(N=2000, 1000 pasi\):) Tj ET
+BT /F3 7.8 Tf 48 252 Td (- TwoBodyCircularOrbitEnergyConservation : Prag < 1.0e-4   | PASS \(10 orbite complete, 44.429 pasi\)) Tj ET
+BT /F3 7.8 Tf 48 239 Td (- TotalMomentumConservation \(2 teste\)    : Prag < 1.0e-12  | PASS \(drift relativ ~6.86e-17\)) Tj ET
+BT /F3 7.8 Tf 48 226 Td (- DeterminismValidation \(3 teste\)        : Bit-exact hash  | PASS \(100% reproductibil pe toate IC\)) Tj ET
+BT /F3 7.8 Tf 48 213 Td (- ICGeneratorsValidation \(5 teste\)       : N, P=0, 2K/|U|=1| PASS \(Uniform Disk/Square, Plummer, CSV\)) Tj ET
+BT /F3 7.8 Tf 48 200 Td (- EnergyConservation N=1000, 1000 pasi   : Prag < 1.0e-4   | PASS \(drift relativ ~1.8e-7\)) Tj ET
+BT /F3 7.8 Tf 48 184 Td (- Benchmark CLI \(N=2000, steps=1000\)     : Timp = 17.14 s  | 58.33 steps/s | 2.33e+08 perechi/s) Tj ET
+BT /F3 7.8 Tf 48 171 Td (                                           Drift E = 1.8814e-07 | Drift P = 6.8635e-17 | Hash = 0x316b31e9ee8b120f) Tj ET
+
+0.5 0.5 0.5 rg
+BT /F1 8.5 Tf 260 30 Td (Pagina 2 din 2) Tj ET
+endstream
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000267 00000 n 
+0000000413 00000 n 
+0000000510 00000 n 
+0000000612 00000 n 
+0000000707 00000 n 
+0000006658 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+12371
+%%EOF
