@@ -19,6 +19,24 @@
 #include "physics/brute_force.hpp"
 #include "physics/integrator.hpp"
 
+namespace {
+
+// Trimite un cadru cu pozitiile si energiile curente catre stdout pentru interfata live
+void emit_stream_frame(std::size_t step, const nbody::ParticleSystem &ps, double eps, double G) {
+    const double ke = nbody::VelocityVerlet::kinetic_energy(ps);
+    const double pe = nbody::VelocityVerlet::potential_energy(ps, eps, G);
+    std::cout << "FRAME " << step << ' '
+              << std::setprecision(12) << ke << ' ' << pe << ' '
+              << ps.size() << ' ' << std::setprecision(7);
+    for (std::size_t i = 0; i < ps.size(); ++i) {
+        if (i > 0) std::cout << ';';
+        std::cout << ps.x[i] << ',' << ps.y[i];
+    }
+    std::cout << '\n' << std::flush;
+}
+
+} // namespace
+
 int main(int argc, char *argv[]) {
     cxxopts::Options options("nbody", "2D N-body Simulation Engine - Sequential Baseline");
     options.add_options()
@@ -32,6 +50,7 @@ int main(int argc, char *argv[]) {
         ("ic-file", "Alias for --file", cxxopts::value<std::string>()->default_value(""))
         ("out", "Output CSV file path for summary metrics", cxxopts::value<std::string>()->default_value("results/run.csv"))
         ("log-every", "Log state every K steps (0 = disabled)", cxxopts::value<std::size_t>()->default_value("0"))
+        ("stream-every", "Stream positions to stdout every K steps (0 = disabled)", cxxopts::value<std::size_t>()->default_value("0"))
         ("traj-out", "Output file for trajectory log", cxxopts::value<std::string>()->default_value(""))
         ("G,grav", "Gravitational constant G", cxxopts::value<double>()->default_value("1.0"))
         ("h,help", "Print usage help");
@@ -76,6 +95,7 @@ int main(int argc, char *argv[]) {
     }
     const std::string out_path = result["out"].as<std::string>();
     const std::size_t log_every = result["log-every"].as<std::size_t>();
+    const std::size_t stream_every = result["stream-every"].as<std::size_t>();
     std::string traj_path = result["traj-out"].as<std::string>();
     const double G = result["G"].as<double>();
 
@@ -145,6 +165,9 @@ int main(int argc, char *argv[]) {
     std::chrono::duration<double> sim_wall_time(0.0);
 
     for (std::size_t step = 0; step < steps; ++step) {
+        if (stream_every > 0 && (step % stream_every == 0)) {
+            emit_stream_frame(step, ps, eps, G);
+        }
         if (log_every > 0 && (step % log_every == 0)) {
             const double ke = nbody::VelocityVerlet::kinetic_energy(ps);
             const double pe = nbody::VelocityVerlet::potential_energy(ps, eps, G);
@@ -161,6 +184,10 @@ int main(int argc, char *argv[]) {
         integrator.step(ps, dt);
         const auto t_end = std::chrono::steady_clock::now();
         sim_wall_time += (t_end - t_start);
+    }
+
+    if (stream_every > 0) {
+        emit_stream_frame(steps, ps, eps, G);
     }
 
     if (log_every > 0 && traj_file.is_open()) {
@@ -205,7 +232,8 @@ int main(int argc, char *argv[]) {
     std::cout << "Final state hash:       0x" << std::hex << std::setw(16) << std::setfill('0')
               << final_hash << std::dec << "\n";
 
-    // Salvare sumar in fisierul CSV
+    // Salvare sumar in fisierul CSV (daca este specificat; omis automat in modul --stream-every)
+    if (!out_path.empty() && !(stream_every > 0 && result.count("out") == 0)) {
     try {
         std::filesystem::path out_file_path(out_path);
         if (out_file_path.has_parent_path()) {
@@ -232,6 +260,7 @@ int main(int argc, char *argv[]) {
         }
     } catch (const std::exception &e) {
         std::cerr << "Warning: Could not write output CSV: " << e.what() << "\n";
+    }
     }
 
     return 0;
