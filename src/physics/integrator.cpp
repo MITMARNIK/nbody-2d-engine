@@ -12,22 +12,22 @@ void VelocityVerlet::step(ParticleSystem &ps, double dt) const {
     const std::size_t n = ps.size();
     const double half_dt = 0.5 * dt;
 
-    // 1. Half-kick
+    // 1. Half-kick 1: actualizare viteza pe jumatate de pas
     for (std::size_t i = 0; i < n; ++i) {
         ps.vx[i] += half_dt * ps.ax[i];
         ps.vy[i] += half_dt * ps.ay[i];
     }
 
-    // 2. Drift
+    // 2. Drift: actualizare pozitii pe pas intreg
     for (std::size_t i = 0; i < n; ++i) {
         ps.x[i] += dt * ps.vx[i];
         ps.y[i] += dt * ps.vy[i];
     }
 
-    // 3. Acceleration update at new positions
+    // 3. Recalculare acceleratii in noile pozitii
     force_.compute_forces(ps, eps_, G_);
 
-    // 4. Second half-kick
+    // 4. Half-kick 2: finalizare viteza pe a doua jumatate de pas
     for (std::size_t i = 0; i < n; ++i) {
         ps.vx[i] += half_dt * ps.ax[i];
         ps.vy[i] += half_dt * ps.ay[i];
@@ -49,7 +49,7 @@ double VelocityVerlet::potential_energy(const ParticleSystem &ps, double eps, do
     const double eps2 = eps * eps;
     double pe = 0.0;
 
-    // Strict summation order i < j
+    // Ordine stricta de insumare i < j pentru determinism
     for (std::size_t i = 0; i < n; ++i) {
         const double xi = ps.x[i];
         const double yi = ps.y[i];

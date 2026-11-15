@@ -23,31 +23,31 @@ ParticleSystem generate_uniform(
         ps.mass[i] = particle_mass;
 
         if (shape == UniformShape::Disk) {
-            // Equal area probability: r = radius * sqrt(u1)
+            // Probabilitate uniforma pe arie: r = radius * sqrt(u)
             const double r = radius * std::sqrt(rng.next_double());
             const double theta = TWO_PI * rng.next_double();
             ps.x[i] = r * std::cos(theta);
             ps.y[i] = r * std::sin(theta);
         } else {
-            // Square in [-radius, radius] x [-radius, radius]
+            // Patrat in [-radius, radius] x [-radius, radius]
             ps.x[i] = (2.0 * rng.next_double() - 1.0) * radius;
             ps.y[i] = (2.0 * rng.next_double() - 1.0) * radius;
         }
 
-        // Draw initial velocity components from standard normal distribution
+        // Viteze initiale din distributia normala standard
         const auto [vx, vy] = rng.next_gaussian();
         ps.vx[i] = vx;
         ps.vy[i] = vy;
     }
 
     if (n > 1) {
-        // First ensure zero momentum before energy calculation
+        // Eliminam impulsul total inainte de calculul energiei
         ps.remove_center_of_mass_motion();
 
         const double pe = VelocityVerlet::potential_energy(ps, eps, G);
         const double ke = VelocityVerlet::kinetic_energy(ps);
 
-        // Virial equilibrium condition: 2 * <K> + <U> = 0 => K_target = 0.5 * |U|
+        // Conditia de virializare: 2K + U = 0 => K_target = 0.5 * |U|
         if (ke > 0.0 && pe < 0.0) {
             const double scale = std::sqrt((0.5 * std::abs(pe)) / ke);
             for (std::size_t i = 0; i < n; ++i) {
@@ -57,7 +57,7 @@ ParticleSystem generate_uniform(
         }
     }
 
-    // Final momentum zeroing
+    // Eliminare finala a miscarii centrului de masa
     ps.remove_center_of_mass_motion();
     return ps;
 }

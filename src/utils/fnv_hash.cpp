@@ -17,7 +17,7 @@ uint64_t fnv1a_hash(const ParticleSystem &ps) noexcept {
         }
     };
 
-    // Assumes vectors are ordered by particle id
+    // Presupune ca vectorii sunt sortati crescator dupa id
     const std::size_t n = ps.size();
     for (std::size_t i = 0; i < n; ++i) {
         mix_bytes(&ps.x[i], sizeof(double));

@@ -11,12 +11,8 @@ enum class UniformShape {
     Square
 };
 
-/**
- * Generates N particles uniformly distributed within a unit disk or square.
- * Deterministic via raw RNG bits and manual transforms.
- * Velocities are assigned and scaled to roughly virialize the cluster (2K ≈ |U|),
- * and the center-of-mass motion is removed (total momentum = 0).
- */
+// Genereaza N particule distribuite uniform intr-un disc sau patrat.
+// Vitezele sunt virializate (2K ~ |U|) si impulsul total este adus la zero.
 ParticleSystem generate_uniform(
     RNG &rng,
     std::size_t n,

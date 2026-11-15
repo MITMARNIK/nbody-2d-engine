@@ -6,12 +6,8 @@
 
 namespace nbody {
 
-/**
- * Generates N particles distributed according to a 2D Plummer model.
- * Spatial distribution: M(r) = M * r^2 / (r^2 + a^2).
- * Velocities are assigned and scaled to roughly virialize the cluster (2K ≈ |U|),
- * and the center-of-mass motion is removed (total momentum = 0).
- */
+// Genereaza N particule distribuite dupa modelul Plummer 2D: M(r) = M * r^2 / (r^2 + a^2).
+// Vitezele sunt virializate (2K ~ |U|) si impulsul total este adus la zero.
 ParticleSystem generate_plummer(
     RNG &rng,
     std::size_t n,

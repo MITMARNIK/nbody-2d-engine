@@ -23,7 +23,7 @@ ParticleSystem generate_two_clusters(
     const double half_d = 0.5 * separation;
     const double particle_mass = 1.0 / static_cast<double>(n);
 
-    // Cluster 1 centered at (-half_d, 0)
+    // Roiul 1 centrat in (-half_d, 0)
     for (std::size_t i = 0; i < n1; ++i) {
         ps.id[i] = static_cast<uint32_t>(i);
         ps.mass[i] = particle_mass;
@@ -36,7 +36,7 @@ ParticleSystem generate_two_clusters(
         ps.vy[i] = vy;
     }
 
-    // Cluster 2 centered at (+half_d, 0)
+    // Roiul 2 centrat in (+half_d, 0)
     for (std::size_t i = 0; i < n2; ++i) {
         const std::size_t idx = n1 + i;
         ps.id[idx] = static_cast<uint32_t>(idx);
@@ -51,7 +51,7 @@ ParticleSystem generate_two_clusters(
     }
 
     if (n > 1) {
-        // Approximate mutual orbital velocity around common barycenter (total_mass = 1.0)
+        // Viteza orbitala mutuala aproximativa in jurul centrului comun de masa (M = 1.0)
         const double total_mass = 1.0;
         const double v_orbit = std::sqrt(std::max(0.0, G * total_mass / (4.0 * separation)));
         for (std::size_t i = 0; i < n1; ++i) {
@@ -66,7 +66,7 @@ ParticleSystem generate_two_clusters(
         const double pe = VelocityVerlet::potential_energy(ps, eps, G);
         const double ke = VelocityVerlet::kinetic_energy(ps);
 
-        // Virial scaling: 2K ≈ |U|
+        // Scalare viriala: 2K ~ |U|
         if (ke > 0.0 && pe < 0.0) {
             const double scale = std::sqrt((0.5 * std::abs(pe)) / ke);
             for (std::size_t i = 0; i < n; ++i) {

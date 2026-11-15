@@ -9,7 +9,7 @@ void BruteForceForce::compute_forces(ParticleSystem &ps, double eps, double G) c
     ps.clear_accelerations();
     const double eps2 = eps * eps;
 
-    // Strict iteration in index order (which corresponds to ascending particle id)
+    // Parcurgere stricta in ordinea indecsilor (corespunde ordinii crescatoare a ID-urilor)
     for (std::size_t i = 0; i < n; ++i) {
         const double xi = ps.x[i];
         const double yi = ps.y[i];

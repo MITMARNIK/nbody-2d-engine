@@ -7,11 +7,8 @@
 
 namespace nbody {
 
-/**
- * Structure of Arrays (SoA) layout for high-performance 2D N-body simulation.
- * All vectors maintain identical size equal to the number of particles.
- * Particle identities are preserved via unique, stable IDs.
- */
+// Layout Structure of Arrays (SoA) pentru simularea N-body 2D.
+// Toti vectorii au aceeasi dimensiune (numarul de particule), cu ID unic si stabil.
 struct ParticleSystem {
     std::vector<uint32_t> id;
     std::vector<double> mass;
@@ -36,20 +33,13 @@ struct ParticleSystem {
 
     void clear_accelerations() noexcept;
 
-    /**
-     * Enforce deterministic ordering across all vectors by sorting particles
-     * in ascending order of their IDs.
-     */
+    // Sorteaza toti vectorii crescator dupa id pentru ordine determinista.
     void sort_by_id();
 
-    /**
-     * Computes total momentum (px, py) in strict ID order.
-     */
+    // Calculeaza impulsul total (px, py) in ordinea ID-urilor.
     [[nodiscard]] std::pair<double, double> total_momentum() const noexcept;
 
-    /**
-     * Subtracts center-of-mass velocity so that total momentum is zero.
-     */
+    // Scade viteza centrului de masa astfel incat impulsul total sa fie zero.
     void remove_center_of_mass_motion() noexcept;
 };
 

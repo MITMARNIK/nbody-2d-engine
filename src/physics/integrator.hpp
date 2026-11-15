@@ -5,32 +5,20 @@
 
 namespace nbody {
 
-/**
- * Velocity Verlet symplectic time integrator.
- * Preserves phase space volume and exhibits no long-term secular energy drift
- * for Hamiltonian gravitational dynamics.
- */
+// Integrator simplectic Velocity Verlet (ordinul 2).
+// Conserva energia pe termen lung fara drift secular.
 class VelocityVerlet {
 public:
     VelocityVerlet(const ForceStrategy &force, double eps, double G) noexcept
         : force_(force), eps_(eps), G_(G) {}
 
-    /**
-     * Pre-computes initial accelerations at t=0 so that the first half-kick
-     * uses consistent initial forces.
-     */
+    // Pre-calculeaza acceleratiile initiale la t=0 pentru primul half-kick.
     void initialize(ParticleSystem &ps) const;
 
-    /**
-     * Advances the system by one timestep dt using Velocity Verlet:
-     * 1. v(t + dt/2) = v(t) + (dt/2) * a(t)
-     * 2. x(t + dt)   = x(t) + dt * v(t + dt/2)
-     * 3. a(t + dt)   = compute_forces(x(t + dt))
-     * 4. v(t + dt)   = v(t + dt/2) + (dt/2) * a(t + dt)
-     */
+    // Avanseaza sistemul cu un pas dt (Kick-Drift-Kick).
     void step(ParticleSystem &ps, double dt) const;
 
-    // Deterministic energy and momentum diagnostic functions
+    // Functii deterministe de diagnostic pentru energie si impuls
     static double kinetic_energy(const ParticleSystem &ps) noexcept;
     static double potential_energy(const ParticleSystem &ps, double eps, double G) noexcept;
     static double total_energy(const ParticleSystem &ps, double eps, double G) noexcept;

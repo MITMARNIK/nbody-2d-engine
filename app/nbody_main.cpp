@@ -36,8 +36,8 @@ int main(int argc, char *argv[]) {
         ("G,grav", "Gravitational constant G", cxxopts::value<double>()->default_value("1.0"))
         ("h,help", "Print usage help");
 
-    // Normalize single-character long flags (e.g. "--n" -> "-n", "--G" -> "-G")
-    // because cxxopts treats 1-char names strictly as short options.
+    // Normalizeaza flag-urile de un singur caracter ("--n" -> "-n", "--G" -> "-G")
+    // deoarece cxxopts le trateaza strict ca optiuni scurte.
     std::vector<std::string> norm_args(argc);
     std::vector<char *> norm_argv(argc);
     for (int i = 0; i < argc; ++i) {
@@ -79,7 +79,7 @@ int main(int argc, char *argv[]) {
     std::string traj_path = result["traj-out"].as<std::string>();
     const double G = result["G"].as<double>();
 
-    // Setup initial conditions
+    // Initializare conditii de start (IC)
     nbody::RNG rng(seed);
     nbody::ParticleSystem ps;
 
@@ -106,18 +106,18 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    // Force computation and integrator setup
+    // Configurare calcul forte si integrator Velocity Verlet
     nbody::BruteForceForce force_calc;
     nbody::VelocityVerlet integrator(force_calc, eps, G);
 
-    // Initial acceleration calculation (t=0)
+    // Calcul acceleratii initiale la t=0
     integrator.initialize(ps);
 
-    // Initial diagnostics
+    // Diagnostice initiale
     const double e0 = nbody::VelocityVerlet::total_energy(ps, eps, G);
     const auto [px0, py0] = nbody::VelocityVerlet::total_momentum(ps);
 
-    // Compute characteristic momentum for relative momentum drift calculation
+    // Impulsul absolut total folosit la normalizarea driftului relativ de impuls
     double total_abs_momentum = 0.0;
     for (std::size_t i = 0; i < ps.size(); ++i) {
         total_abs_momentum += ps.mass[i] * std::sqrt(ps.vx[i] * ps.vx[i] + ps.vy[i] * ps.vy[i]);
@@ -126,7 +126,7 @@ int main(int argc, char *argv[]) {
         total_abs_momentum = 1.0;
     }
 
-    // Prepare trajectory logging if requested
+    // Deschidere fisier traiectorie (daca --log-every > 0)
     std::ofstream traj_file;
     if (log_every > 0) {
         if (traj_path.empty()) {
@@ -136,11 +136,12 @@ int main(int argc, char *argv[]) {
         std::filesystem::create_directories(std::filesystem::path(traj_path).parent_path());
         traj_file.open(traj_path);
         if (traj_file.is_open()) {
+            traj_file << std::setprecision(15);
             traj_file << "step,ke,pe,total_energy,px,py,hash\n";
         }
     }
 
-    // Simulation loop timing (excluding setup and file I/O)
+    // Cronometrare stricta a buclei de simulare (fara setup si I/O)
     std::chrono::duration<double> sim_wall_time(0.0);
 
     for (std::size_t step = 0; step < steps; ++step) {
@@ -155,7 +156,7 @@ int main(int argc, char *argv[]) {
             }
         }
 
-        // Measure simulation step time strictly
+        // Masoara exclusiv durata pasului de integrare
         const auto t_start = std::chrono::steady_clock::now();
         integrator.step(ps, dt);
         const auto t_end = std::chrono::steady_clock::now();
@@ -172,7 +173,7 @@ int main(int argc, char *argv[]) {
         traj_file.close();
     }
 
-    // Final diagnostics
+    // Diagnostice finale si hash FNV-1a
     const double e_final = nbody::VelocityVerlet::total_energy(ps, eps, G);
     const auto [px_f, py_f] = nbody::VelocityVerlet::total_momentum(ps);
     const uint64_t final_hash = nbody::fnv1a_hash(ps);
@@ -190,7 +191,7 @@ int main(int argc, char *argv[]) {
     const double pair_interactions = static_cast<double>(n) * static_cast<double>(n - 1);
     const double interactions_per_sec = pair_interactions * steps_per_sec;
 
-    // Print summary to stdout
+    // Afisare sumar in consola
     std::cout << "\n=== N-Body Simulation Summary ===\n";
     std::cout << "Particles (N):          " << n << "\n";
     std::cout << "Steps:                  " << steps << "\n";
@@ -204,7 +205,7 @@ int main(int argc, char *argv[]) {
     std::cout << "Final state hash:       0x" << std::hex << std::setw(16) << std::setfill('0')
               << final_hash << std::dec << "\n";
 
-    // Write summary line to CSV file
+    // Salvare sumar in fisierul CSV
     try {
         std::filesystem::path out_file_path(out_path);
         if (out_file_path.has_parent_path()) {

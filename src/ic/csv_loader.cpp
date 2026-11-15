@@ -23,7 +23,7 @@ ParticleSystem load_from_csv(const std::string &filename, bool zero_momentum) {
     bool is_first_line = true;
 
     while (std::getline(infile, line)) {
-        // Skip empty lines and comments
+        // Ignora liniile goale si comentariile
         if (line.empty() || line[0] == '#') {
             continue;
         }
@@ -31,19 +31,17 @@ ParticleSystem load_from_csv(const std::string &filename, bool zero_momentum) {
         std::stringstream ss(line);
         std::string token;
 
-        // Try reading first token
         if (!std::getline(ss, token, ',')) {
             continue;
         }
 
-        // Check if header line
+        // Verifica daca prima linie este antet text
         if (is_first_line) {
             is_first_line = false;
             try {
-                // If this throws, it is a text header
                 [[maybe_unused]] auto test_val = std::stoul(token);
             } catch (...) {
-                // Header detected, skip this line
+                // Antet detectat, sarim peste linie
                 continue;
             }
         }
@@ -83,7 +81,7 @@ ParticleSystem load_from_csv(const std::string &filename, bool zero_momentum) {
     ps.vy = std::move(vys);
     ps.clear_accelerations();
 
-    // Enforce canonical ID ordering for reproducibility
+    // Impune ordinea canonica dupa ID pentru reproductibilitate
     ps.sort_by_id();
 
     if (zero_momentum) {

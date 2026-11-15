@@ -5,10 +5,8 @@
 
 namespace nbody {
 
-/**
- * Computes a 64-bit FNV-1a hash over the raw bytes of particle positions and velocities.
- * Particles are visited strictly in ascending id order to guarantee bit-level determinism.
- */
+// Calculeaza hash FNV-1a pe 64 biti peste pozitiile si vitezele particulelor.
+// Parcurgerea se face in ordine crescatoare a ID-urilor pentru determinism.
 uint64_t fnv1a_hash(const ParticleSystem &ps) noexcept;
 
 } // namespace nbody

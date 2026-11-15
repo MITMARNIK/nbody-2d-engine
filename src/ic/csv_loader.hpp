@@ -5,13 +5,8 @@
 
 namespace nbody {
 
-/**
- * Loads particle initial state from a CSV file.
- * Expected columns (header optional):
- *   id,mass,x,y,vx,vy
- * Ensures the system is sorted by particle id for determinism.
- * Optionally shifts net momentum to zero if zero_momentum is true.
- */
+// Incarca starea initiala a particulelor dintr-un fisier CSV (id,mass,x,y,vx,vy).
+// Sorteaza particulele dupa id si optional aduce impulsul total la zero.
 ParticleSystem load_from_csv(const std::string &filename, bool zero_momentum = false);
 
 } // namespace nbody

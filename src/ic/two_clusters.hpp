@@ -6,12 +6,9 @@
 
 namespace nbody {
 
-/**
- * Generates N particles split into two clusters with an offset on the x-axis.
- * Useful for benchmarking spatial load balancing in later parallel stages.
- * Velocities include internal dispersion and orbital motion around mutual center of mass,
- * roughly virialized, with net momentum zeroed.
- */
+// Genereaza N particule impartite in doua roiuri separate pe axa X.
+// Util pentru testarea echilibrarii incarcarii (load balancing) in etapele paralele.
+// Vitezele includ dispersia interna, miscare orbitala si virializare (P = 0).
 ParticleSystem generate_two_clusters(
     RNG &rng,
     std::size_t n,
