@@ -8,13 +8,8 @@
 
 namespace nbody::pdes {
 
-// Motor PDES (Parallel Discrete Event Simulation) multi-threaded pentru N-Body 2D.
-// Partitioneaza spatial domeniul 2D in Px x Py Logical Processes (LP), fiecare
-// ruland pe propriul thread cu ceas virtual local (LVT), canale de mesaje si
-// sincronizare Conservativa (Chandy-Misra-Bryant), Optimista (Time Warp) sau Hibrida.
-//
-// La convergenta GVT == target_step, toate cele 3 strategii garanteaza rezultate
-// deterministe bit-exacte (hash FNV-1a identic cu motorul secvential).
+// Motor PDES multi-threaded: partitionare spatiala 2D (Px x Py LPs) cu
+// sincronizare CMB (conservativa), Time Warp (optimista) si Hibrida.
 class PDESEngine {
 public:
     explicit PDESEngine(PDESConfig config = {}) noexcept : config_(config) {}

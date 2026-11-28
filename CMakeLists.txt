@@ -42,14 +42,14 @@ find_package(OpenMP)
 
 include(FetchContent)
 
-# cxxopts – header-only command line parser (used by CLI)
+# cxxopts - CLI argument parser
 FetchContent_Declare(
     cxxopts
     URL https://github.com/jarro2783/cxxopts/archive/refs/tags/v3.2.0.zip
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
 
-# nlohmann/json – modern C++ JSON library (for presets & benchmark reports)
+# nlohmann/json - JSON presets and benchmark export
 set(JSON_BuildTests OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(
     nlohmann_json
@@ -57,7 +57,7 @@ FetchContent_Declare(
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
 
-# SQLite3 amalgamation – embedded relational database for benchmark persistence
+# SQLite3 - local database for benchmark persistence
 FetchContent_Declare(
     sqlite3_amalgamation
     URL https://www.sqlite.org/2024/sqlite-amalgamation-3470200.zip

@@ -28,7 +28,7 @@ struct LPMessage {
     int sender_lp = 0;
     std::size_t timestamp = 0;
     uint64_t version = 0; // Distinguishes re-sent messages after rollback
-    // Payload for State messages (positions after drift at `timestamp`, plus half-kick vel for extrapolation)
+    // Pozitii dupa drift si viteze half-kick pentru extrapolare
     std::vector<double> x;
     std::vector<double> y;
     std::vector<double> vx_half;
@@ -180,8 +180,7 @@ std::vector<Partition> build_spatial_partitions(const ParticleSystem &ps, int gr
     return parts;
 }
 
-// Calculeaza acceleratiile exacte ale particulelor proprii unui LP folosind
-// vectorii globali temporari (x_all, y_all, mass_all) in ordinea strict crescatoare a ID-urilor j = 0..N-1.
+// Calculeaza acceleratiile particulelor unui LP in ordinea crescatoare a ID-urilor.
 void compute_lp_forces_bit_exact(const Partition &part,
                                  const std::vector<double> &x_all,
                                  const std::vector<double> &y_all,
@@ -484,7 +483,7 @@ PDESMetrics PDESEngine::run_steps(ParticleSystem &ps,
                     lp_safe_lvts[lp_idx].store(safe, std::memory_order_release);
                 };
 
-                // Helper pentru Rollback la starea de dinaintea lui `rollback_to_step` (adica lvt = rollback_to_step - 1)
+                // Rollback la snapshot-ul de la target_lvt
                 auto perform_rollback = [&](std::size_t target_lvt) {
                     if (target_lvt >= lvt) return;
 
@@ -672,7 +671,7 @@ PDESMetrics PDESEngine::run_steps(ParticleSystem &ps,
                         cur.y[li] += dt * vy_half[li];
                     }
 
-                    // 2. Trimite State Message (timestamp = next_step) doar daca nu a fost deja pastrat prin Lazy Cancellation
+                    // 2. Trimite State Message daca nu a fost pastrat prin Lazy Cancellation
                     bool already_sent = false;
                     for (const auto &rec : output_queue) {
                         if (rec.timestamp == next_step) {

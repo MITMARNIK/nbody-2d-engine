@@ -35,7 +35,7 @@ TEST(ICGeneratorsValidation, UniformDiskProducesCorrectNAndZeroMomentum) {
     EXPECT_NEAR(px, 0.0, 1.0e-12);
     EXPECT_NEAR(py, 0.0, 1.0e-12);
 
-    // Check virialization: 2K ≈ |U|
+    // Check virialization: 2K ~= |U|
     const double ke = VelocityVerlet::kinetic_energy(ps);
     const double pe = VelocityVerlet::potential_energy(ps, eps, G);
     EXPECT_GT(ke, 0.0);

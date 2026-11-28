@@ -4,10 +4,7 @@
 
 namespace nbody {
 
-// Calcul paralel O(N^2) al gravitatiei cu atenuare Plummer folosind OpenMP.
-// Pastreaza determinismul la nivel de bit: fiecare particula i acumuleaza
-// fortele in ordinea strict crescatoare a indicilor j (0..N-1), identic
-// cu BruteForceForce, dar particulele i sunt procesate in paralel pe thread-uri.
+// Calcul paralel O(N^2) cu OpenMP, echivalent bit-exact cu BruteForceForce.
 class BruteForceOpenMP : public ForceStrategy {
 public:
     // num_threads <= 0 foloseste numarul implicit OpenMP (omp_get_max_threads()).
