@@ -7,17 +7,21 @@
 #include <cmath>
 #include <filesystem>
 #include <iomanip>
+#include <memory>
 
 #include "cxxopts.hpp"
 #include "data/particle_system.hpp"
 #include "utils/rng.hpp"
 #include "utils/fnv_hash.hpp"
+#include "utils/format.hpp"
 #include "ic/uniform.hpp"
 #include "ic/plummer.hpp"
 #include "ic/two_clusters.hpp"
 #include "ic/csv_loader.hpp"
 #include "physics/brute_force.hpp"
+#include "physics/brute_force_omp.hpp"
 #include "physics/integrator.hpp"
+#include "pdes/pdes_engine.hpp"
 
 namespace {
 
@@ -53,6 +57,11 @@ int main(int argc, char *argv[]) {
         ("stream-every", "Stream positions to stdout every K steps (0 = disabled)", cxxopts::value<std::size_t>()->default_value("0"))
         ("traj-out", "Output file for trajectory log", cxxopts::value<std::string>()->default_value(""))
         ("G,grav", "Gravitational constant G", cxxopts::value<double>()->default_value("1.0"))
+        ("backend", "Execution backend {seq, omp, cmb, timewarp, hybrid}", cxxopts::value<std::string>()->default_value("seq"))
+        ("threads", "Number of threads for OpenMP backend (0 = auto)", cxxopts::value<int>()->default_value("0"))
+        ("lp-x", "PDES spatial partition grid X", cxxopts::value<int>()->default_value("2"))
+        ("lp-y", "PDES spatial partition grid Y", cxxopts::value<int>()->default_value("2"))
+        ("window", "Hybrid PDES optimism window W", cxxopts::value<std::size_t>()->default_value("3"))
         ("h,help", "Print usage help");
 
     // Normalizeaza flag-urile de un singur caracter ("--n" -> "-n", "--G" -> "-G")
@@ -98,6 +107,11 @@ int main(int argc, char *argv[]) {
     const std::size_t stream_every = result["stream-every"].as<std::size_t>();
     std::string traj_path = result["traj-out"].as<std::string>();
     const double G = result["G"].as<double>();
+    const std::string backend = result["backend"].as<std::string>();
+    const int req_threads = result["threads"].as<int>();
+    const int lp_x = result["lp-x"].as<int>();
+    const int lp_y = result["lp-y"].as<int>();
+    const std::size_t hybrid_window = result["window"].as<std::size_t>();
 
     // Initializare conditii de start (IC)
     nbody::RNG rng(seed);
@@ -126,9 +140,34 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    // Configurare calcul forte si integrator Velocity Verlet
-    nbody::BruteForceForce force_calc;
-    nbody::VelocityVerlet integrator(force_calc, eps, G);
+    // Configurare strategie de calcul al fortelor / PDES
+    const bool is_pdes = (backend == "cmb" || backend == "timewarp" || backend == "hybrid");
+    std::unique_ptr<nbody::ForceStrategy> force_calc;
+    int effective_threads = 1;
+    nbody::pdes::PDESConfig pdes_cfg;
+
+    if (backend == "seq") {
+        force_calc = std::make_unique<nbody::BruteForceForce>();
+    } else if (backend == "omp") {
+        auto omp_force = std::make_unique<nbody::BruteForceOpenMP>(req_threads);
+        effective_threads = omp_force->effective_threads();
+        force_calc = std::move(omp_force);
+    } else if (is_pdes) {
+        force_calc = std::make_unique<nbody::BruteForceForce>();
+        pdes_cfg.grid_x = std::max(1, lp_x);
+        pdes_cfg.grid_y = std::max(1, lp_y);
+        pdes_cfg.hybrid_window = std::max<std::size_t>(1, hybrid_window);
+        if (backend == "cmb") pdes_cfg.mode = nbody::pdes::SyncMode::ConservativeCMB;
+        else if (backend == "timewarp") pdes_cfg.mode = nbody::pdes::SyncMode::OptimisticTimeWarp;
+        else pdes_cfg.mode = nbody::pdes::SyncMode::HybridBounded;
+        effective_threads = pdes_cfg.grid_x * pdes_cfg.grid_y;
+    } else {
+        std::cerr << "Error: Unknown backend '" << backend
+                  << "'. Supported: seq, omp, cmb, timewarp, hybrid.\n";
+        return 1;
+    }
+
+    nbody::VelocityVerlet integrator(*force_calc, eps, G);
 
     // Calcul acceleratii initiale la t=0
     integrator.initialize(ps);
@@ -163,27 +202,34 @@ int main(int argc, char *argv[]) {
 
     // Cronometrare stricta a buclei de simulare (fara setup si I/O)
     std::chrono::duration<double> sim_wall_time(0.0);
+    nbody::pdes::PDESMetrics pdes_metrics{};
 
-    for (std::size_t step = 0; step < steps; ++step) {
-        if (stream_every > 0 && (step % stream_every == 0)) {
-            emit_stream_frame(step, ps, eps, G);
-        }
-        if (log_every > 0 && (step % log_every == 0)) {
-            const double ke = nbody::VelocityVerlet::kinetic_energy(ps);
-            const double pe = nbody::VelocityVerlet::potential_energy(ps, eps, G);
-            const auto [px, py] = nbody::VelocityVerlet::total_momentum(ps);
-            const uint64_t h = nbody::fnv1a_hash(ps);
-            if (traj_file.is_open()) {
-                traj_file << step << ',' << ke << ',' << pe << ',' << (ke + pe) << ','
-                          << px << ',' << py << ',' << h << '\n';
+    if (is_pdes) {
+        nbody::pdes::PDESEngine engine(pdes_cfg);
+        pdes_metrics = engine.run_steps(ps, steps, dt, eps, G);
+        sim_wall_time = std::chrono::duration<double>(pdes_metrics.wall_time_s);
+    } else {
+        for (std::size_t step = 0; step < steps; ++step) {
+            if (stream_every > 0 && (step % stream_every == 0)) {
+                emit_stream_frame(step, ps, eps, G);
             }
-        }
+            if (log_every > 0 && (step % log_every == 0)) {
+                const double ke = nbody::VelocityVerlet::kinetic_energy(ps);
+                const double pe = nbody::VelocityVerlet::potential_energy(ps, eps, G);
+                const auto [px, py] = nbody::VelocityVerlet::total_momentum(ps);
+                const uint64_t h = nbody::fnv1a_hash(ps);
+                if (traj_file.is_open()) {
+                    traj_file << step << ',' << ke << ',' << pe << ',' << (ke + pe) << ','
+                              << px << ',' << py << ',' << h << '\n';
+                }
+            }
 
-        // Masoara exclusiv durata pasului de integrare
-        const auto t_start = std::chrono::steady_clock::now();
-        integrator.step(ps, dt);
-        const auto t_end = std::chrono::steady_clock::now();
-        sim_wall_time += (t_end - t_start);
+            // Masoara exclusiv durata pasului de integrare
+            const auto t_start = std::chrono::steady_clock::now();
+            integrator.step(ps, dt);
+            const auto t_end = std::chrono::steady_clock::now();
+            sim_wall_time += (t_end - t_start);
+        }
     }
 
     if (stream_every > 0) {
@@ -220,17 +266,37 @@ int main(int argc, char *argv[]) {
 
     // Afisare sumar in consola
     std::cout << "\n=== N-Body Simulation Summary ===\n";
+    std::cout << "Backend:                " << backend << " (" << effective_threads << " thread"
+              << (effective_threads == 1 ? "" : "s") << ")\n";
     std::cout << "Particles (N):          " << n << "\n";
     std::cout << "Steps:                  " << steps << "\n";
     std::cout << "Time step (dt):         " << dt << "\n";
     std::cout << "Softening (eps):        " << eps << "\n";
-    std::cout << "Wall time:              " << std::fixed << std::setprecision(6) << wall_sec << " s\n";
-    std::cout << "Steps/s:                " << std::scientific << std::setprecision(4) << steps_per_sec << "\n";
-    std::cout << "Pair-interactions/s:    " << interactions_per_sec << "\n";
-    std::cout << "Relative energy drift:  " << rel_energy_drift << "\n";
-    std::cout << "Relative momentum drift:" << momentum_drift << "\n";
+    std::cout << "Wall time:              " << std::fixed << std::setprecision(4) << wall_sec << " s\n";
+    std::cout << "Steps/s:                " << std::fixed << std::setprecision(2) << steps_per_sec << "\n";
+    std::cout << "Pair-interactions/s:    " << nbody::format_rate(interactions_per_sec) << "\n";
+    std::cout << "Relative energy drift:  " << nbody::format_drift_percent(rel_energy_drift) << "\n";
+    std::cout << "Relative momentum drift:" << nbody::format_drift_percent(momentum_drift) << "\n";
     std::cout << "Final state hash:       0x" << std::hex << std::setw(16) << std::setfill('0')
               << final_hash << std::dec << "\n";
+    if (is_pdes) {
+        std::cout << "--- PDES Synchronization Metrics ---\n";
+        std::cout << "Logical Processes:      " << pdes_metrics.num_lps << " (" << pdes_cfg.grid_x << "x" << pdes_cfg.grid_y << ")\n";
+        std::cout << "Final GVT:              " << pdes_metrics.gvt << "\n";
+        std::cout << "Events processed:       " << pdes_metrics.events_processed
+                  << " (speculative: " << pdes_metrics.speculative_events << ")\n";
+        std::cout << "State messages:         " << pdes_metrics.state_messages_sent << "\n";
+        std::cout << "Null messages (CMB):    " << pdes_metrics.null_messages_sent << "\n";
+        std::cout << "Rollbacks (TW/Hybrid):  " << pdes_metrics.rollbacks
+                  << " (steps rolled back: " << pdes_metrics.rollback_steps_total << ")\n";
+        std::cout << "Anti-messages:          " << pdes_metrics.anti_messages_sent << "\n";
+        std::cout << "Snapshots / Fossil:     " << pdes_metrics.state_snapshots_saved
+                  << " / " << pdes_metrics.fossil_collected << "\n";
+        if (pdes_cfg.mode == nbody::pdes::SyncMode::HybridBounded) {
+            std::cout << "Window throttles / W:   " << pdes_metrics.window_throttles
+                      << " (final W=" << pdes_metrics.final_window << ")\n";
+        }
+    }
 
     // Salvare sumar in fisierul CSV (daca este specificat; omis automat in modul --stream-every)
     if (!out_path.empty() && !(stream_every > 0 && result.count("out") == 0)) {

@@ -38,3 +38,6 @@ __pycache__/
 # Simulation results (keep directory via .gitkeep)
 /results/*
 !/results/.gitkeep
+
+# Dear ImGui runtime layout state
+imgui.ini

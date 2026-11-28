@@ -38,6 +38,8 @@ endif()
 file(MAKE_DIRECTORY "${CMAKE_SOURCE_DIR}/results")
 
 # ---- External dependencies -------------------------------------------------
+find_package(OpenMP)
+
 include(FetchContent)
 
 # cxxopts – header-only command line parser (used by CLI)
@@ -51,10 +53,16 @@ FetchContent_MakeAvailable(cxxopts)
 # ---- Testing ---------------------------------------------------------------
 enable_testing()
 
+# ---- Options ---------------------------------------------------------------
+option(NBODY_BUILD_GUI "Build the OpenGL + Dear ImGui + ImPlot interactive GUI" ON)
+
 # ---- Sub-directories -------------------------------------------------------
 add_subdirectory(src)
 add_subdirectory(app)
 add_subdirectory(tests)
+if(NBODY_BUILD_GUI)
+    add_subdirectory(gui)
+endif()
 
 # Make cxxopts headers visible to the library and targets
 target_include_directories(nbody_lib PUBLIC ${cxxopts_SOURCE_DIR}/include)

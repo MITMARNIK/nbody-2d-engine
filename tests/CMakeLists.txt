@@ -19,6 +19,8 @@ add_executable(nbody_tests
     test_determinism.cpp
     test_ic_generators.cpp
     test_energy_drift.cpp
+    test_openmp.cpp
+    test_pdes.cpp
 )
 
 target_link_libraries(nbody_tests PRIVATE nbody_lib GTest::gtest_main)
