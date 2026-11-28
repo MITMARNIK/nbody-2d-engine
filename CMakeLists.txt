@@ -4,7 +4,7 @@ if(POLICY CMP0135)
     cmake_policy(SET CMP0135 NEW)
 endif()
 
-project(NBody2D LANGUAGES CXX)
+project(NBody2D LANGUAGES C CXX)
 
 # Enforce C++20
 set(CMAKE_CXX_STANDARD 20)
@@ -48,7 +48,34 @@ FetchContent_Declare(
     URL https://github.com/jarro2783/cxxopts/archive/refs/tags/v3.2.0.zip
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
-FetchContent_MakeAvailable(cxxopts)
+
+# nlohmann/json – modern C++ JSON library (for presets & benchmark reports)
+set(JSON_BuildTests OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(
+    nlohmann_json
+    URL https://github.com/nlohmann/json/archive/refs/tags/v3.11.3.zip
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+
+# SQLite3 amalgamation – embedded relational database for benchmark persistence
+FetchContent_Declare(
+    sqlite3_amalgamation
+    URL https://www.sqlite.org/2024/sqlite-amalgamation-3470200.zip
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+
+FetchContent_MakeAvailable(cxxopts nlohmann_json sqlite3_amalgamation)
+
+add_library(sqlite3_lib STATIC
+    ${sqlite3_amalgamation_SOURCE_DIR}/sqlite3.c
+    ${sqlite3_amalgamation_SOURCE_DIR}/sqlite3.h
+)
+target_include_directories(sqlite3_lib PUBLIC ${sqlite3_amalgamation_SOURCE_DIR})
+if(MSVC)
+    target_compile_options(sqlite3_lib PRIVATE /W0)
+else()
+    target_compile_options(sqlite3_lib PRIVATE -w)
+endif()
 
 # ---- Testing ---------------------------------------------------------------
 enable_testing()

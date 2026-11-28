@@ -25,9 +25,14 @@ add_library(nbody_lib STATIC
     pdes/pdes_types.hpp
     pdes/pdes_engine.hpp
     pdes/pdes_engine.cpp
+    storage/benchmark_db.hpp
+    storage/benchmark_db.cpp
+    storage/preset_io.hpp
+    storage/preset_io.cpp
 )
 
 target_include_directories(nbody_lib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(nbody_lib PUBLIC sqlite3_lib nlohmann_json::nlohmann_json)
 
 if(OpenMP_CXX_FOUND)
     target_link_libraries(nbody_lib PUBLIC OpenMP::OpenMP_CXX)

@@ -1,0 +1,15 @@
+{
+  "name": "Plummer Cluster Benchmark (N=1500)",
+  "ic_type": "plummer",
+  "backend": "cmb",
+  "n": 1500,
+  "dt": 0.001,
+  "eps": 0.025,
+  "G": 1.0,
+  "seed": 42,
+  "threads": 4,
+  "lp_x": 2,
+  "lp_y": 2,
+  "hybrid_window": 3,
+  "adaptive_window": true
+}

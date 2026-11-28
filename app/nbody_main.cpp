@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <iomanip>
 #include <memory>
+#include <sstream>
 
 #include "cxxopts.hpp"
 #include "data/particle_system.hpp"
@@ -22,6 +23,7 @@
 #include "physics/brute_force_omp.hpp"
 #include "physics/integrator.hpp"
 #include "pdes/pdes_engine.hpp"
+#include "storage/benchmark_db.hpp"
 
 namespace {
 
@@ -62,6 +64,7 @@ int main(int argc, char *argv[]) {
         ("lp-x", "PDES spatial partition grid X", cxxopts::value<int>()->default_value("2"))
         ("lp-y", "PDES spatial partition grid Y", cxxopts::value<int>()->default_value("2"))
         ("window", "Hybrid PDES optimism window W", cxxopts::value<std::size_t>()->default_value("3"))
+        ("db", "SQLite database path for benchmark logging", cxxopts::value<std::string>()->default_value("results/benchmarks.db"))
         ("h,help", "Print usage help");
 
     // Normalizeaza flag-urile de un singur caracter ("--n" -> "-n", "--G" -> "-G")
@@ -112,6 +115,7 @@ int main(int argc, char *argv[]) {
     const int lp_x = result["lp-x"].as<int>();
     const int lp_y = result["lp-y"].as<int>();
     const std::size_t hybrid_window = result["window"].as<std::size_t>();
+    const std::string db_path = result["db"].as<std::string>();
 
     // Initializare conditii de start (IC)
     nbody::RNG rng(seed);
@@ -327,6 +331,40 @@ int main(int argc, char *argv[]) {
     } catch (const std::exception &e) {
         std::cerr << "Warning: Could not write output CSV: " << e.what() << "\n";
     }
+    }
+
+    // Salvare automata in baza de date SQLite (omis in modul --stream-every)
+    if (!db_path.empty() && stream_every == 0) {
+        nbody::storage::BenchmarkDB db(db_path);
+        if (db.is_open()) {
+            std::ostringstream hash_ss;
+            hash_ss << "0x" << std::hex << std::setw(16) << std::setfill('0') << final_hash;
+            nbody::storage::BenchmarkRecord rec;
+            rec.backend = backend;
+            rec.ic_type = ic_type;
+            rec.n = n;
+            rec.steps = steps;
+            rec.threads = effective_threads;
+            rec.dt = dt;
+            rec.eps = eps;
+            rec.seed = seed;
+            rec.wall_time_s = wall_sec;
+            rec.speedup = 1.0;
+            rec.steps_per_s = steps_per_sec;
+            rec.interactions_per_s = interactions_per_sec;
+            rec.rel_energy_drift = rel_energy_drift;
+            rec.momentum_drift = momentum_drift;
+            rec.final_hash = hash_ss.str();
+            if (is_pdes) {
+                rec.null_messages = pdes_metrics.null_messages_sent;
+                rec.rollbacks = pdes_metrics.rollbacks;
+                rec.anti_messages = pdes_metrics.anti_messages_sent;
+                rec.speculative_events = pdes_metrics.speculative_events;
+                rec.snapshots_saved = pdes_metrics.state_snapshots_saved;
+                rec.fossil_collected = pdes_metrics.fossil_collected;
+            }
+            db.insert_record(rec);
+        }
     }
 
     return 0;

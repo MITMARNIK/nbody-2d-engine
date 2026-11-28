@@ -1,0 +1,15 @@
+{
+  "name": "Two Galaxies Collision (Time Warp)",
+  "ic_type": "two_clusters",
+  "backend": "timewarp",
+  "n": 1200,
+  "dt": 0.002,
+  "eps": 0.035,
+  "G": 1.0,
+  "seed": 1337,
+  "threads": 4,
+  "lp_x": 2,
+  "lp_y": 2,
+  "hybrid_window": 4,
+  "adaptive_window": true
+}
