@@ -7,6 +7,7 @@ add_library(nbody_lib STATIC
     utils/rng.cpp
     utils/fnv_hash.hpp
     utils/fnv_hash.cpp
+    utils/format.hpp
     ic/uniform.hpp
     ic/uniform.cpp
     ic/plummer.hpp

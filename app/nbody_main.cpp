@@ -44,7 +44,7 @@ void emit_stream_frame(std::size_t step, const nbody::ParticleSystem &ps, double
 } // namespace
 
 int main(int argc, char *argv[]) {
-    cxxopts::Options options("nbody", "2D N-body Simulation Engine - Sequential Baseline");
+    cxxopts::Options options("nbody", "2D N-Body Gravitational Simulation Engine (Sequential, OpenMP, PDES)");
     options.add_options()
         ("n,num", "Number of particles", cxxopts::value<std::size_t>()->default_value("1000"))
         ("steps", "Number of time steps", cxxopts::value<std::size_t>()->default_value("1000"))
